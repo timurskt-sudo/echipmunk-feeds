@@ -1,0 +1,21 @@
+name: Deploy lead assigner (Cloudflare Worker)
+on:
+  push:
+    branches: [main]
+    paths: ["lead-assigner-worker/**", ".github/workflows/deploy-lead-assigner.yml"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy worker and set HubSpot secret
+        working-directory: lead-assigner-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HUBSPOT_TOKEN: ${{ secrets.HUBSPOT_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::error::Cloudflare secrets not set"; exit 1; fi
+          npx --yes wrangler@4 deploy
+          printf '%s' "$HUBSPOT_TOKEN" | npx --yes wrangler@4 secret put HUBSPOT_TOKEN
