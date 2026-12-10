@@ -47,18 +47,28 @@ def main():
         sys.exit("HUBSPOT_TOKEN is not set")
     since = str(int((time.time() - LOOKBACK_HOURS * 3600) * 1000))
     body = {
-        "filterGroups": [{"filters": [
-            {"propertyName": "num_conversion_events", "operator": "GTE", "value": "1"},
-            {"propertyName": "hubspot_owner_id", "operator": "NOT_HAS_PROPERTY"},
-            {"propertyName": "recent_conversion_date", "operator": "GTE", "value": since},
-            {"propertyName": "lifecyclestage", "operator": "NEQ", "value": "other"},
-        ]}],
-        "properties": ["firstname", "lastname", "email", "company",
+        "filterGroups": [
+            # website forms
+            {"filters": [
+                {"propertyName": "num_conversion_events", "operator": "GTE", "value": "1"},
+                {"propertyName": "hubspot_owner_id", "operator": "NOT_HAS_PROPERTY"},
+                {"propertyName": "recent_conversion_date", "operator": "GTE", "value": since},
+                {"propertyName": "lifecyclestage", "operator": "NEQ", "value": "other"},
+            ]},
+            # website chat (custom "Webchat" integration)
+            {"filters": [
+                {"propertyName": "hs_object_source_detail_1", "operator": "EQ", "value": "Webchat"},
+                {"propertyName": "hubspot_owner_id", "operator": "NOT_HAS_PROPERTY"},
+                {"propertyName": "createdate", "operator": "GTE", "value": since},
+                {"propertyName": "lifecyclestage", "operator": "NEQ", "value": "other"},
+            ]},
+        ],
+        "properties": ["firstname", "lastname", "email", "company", "hs_object_source_detail_1",
                        "recent_conversion_event_name", "recent_conversion_date"],
         "limit": 100,
     }
     res = call("POST", "/crm/v3/objects/contacts/search", body).get("results", [])
-    print(f"{len(res)} unowned form contact(s) in last {LOOKBACK_HOURS}h")
+    print(f"{len(res)} unowned form/chat contact(s) in last {LOOKBACK_HOURS}h")
     for c in res:
         p, cid = c["properties"], c["id"]
         why = is_bot(p)
@@ -67,6 +77,8 @@ def main():
             continue
         name = " ".join(x for x in [p.get("firstname"), p.get("lastname")] if x) or p.get("email")
         form = (p.get("recent_conversion_event_name") or "").split(":")[0][:80]
+        if not form and p.get("hs_object_source_detail_1") == "Webchat":
+            form = "Website chat"
         print(f"assign {cid} ({form})")
         if DRY_RUN:
             continue
