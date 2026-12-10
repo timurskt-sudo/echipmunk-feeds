@@ -13,3 +13,4 @@ jobs:
         env:
           HUBSPOT_TOKEN: ${{ secrets.HUBSPOT_TOKEN }}
         run: python3 scripts/assign_form_leads.py
+ 
