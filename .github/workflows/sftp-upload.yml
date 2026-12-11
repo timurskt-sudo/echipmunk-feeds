@@ -1,0 +1,21 @@
+name: Upload feed to ChatGPT (SFTP)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload via SFTP
+        env:
+          SFTP_KEY: ${{ secrets.SFTP_KEY }}
+          SFTP_HOST: sftp-prod3.commerce.openai.com
+          SFTP_USER: oaiproductfeedprod3.sftpaafdba240d15426bb127a40f0ee87de4
+        run: |
+          if [ -z "$SFTP_KEY" ]; then echo "::error::Secret SFTP_KEY is not set"; exit 1; fi
+          umask 077; printf '%s\n' "$SFTP_KEY" > key
+          echo "put echipmunk-chatgpt-feed.tsv.gz /echipmunk-chatgpt-feed.tsv.gz" > batch
+          sftp -i key -P 443 -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -b batch "$SFTP_USER@$SFTP_HOST"
+          rm -f key
