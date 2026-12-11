@@ -2,7 +2,14 @@ name: Upload feed to ChatGPT (SFTP)
 on:
   push:
     branches: [main]
+    # Upload only when the feed file changes. Non-feed commits (e.g. lead-assigner
+    # edits) used to re-upload the same file and one such upload failed on 10 Dec.
+    paths: [echipmunk-chatgpt-feed.tsv.gz]
   workflow_dispatch:
+# Never run two uploads at once (OpenAI processes the file at the same path).
+concurrency:
+  group: chatgpt-sftp-upload
+  cancel-in-progress: false
 jobs:
   upload:
     runs-on: ubuntu-latest
